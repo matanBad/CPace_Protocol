@@ -3,17 +3,17 @@ from cpace_crypto import CPaceEngine
 
 
 def run_client():
-    # Target address configuration to connect to the server
+    # Network configurations to connect to the server
     host = '127.0.0.1'
     port = 8080
 
-    # EXACT MATCH REQUIRED: These 4 parameters must be identical to the server
+    # Verification parameters (must match the server exactly)
     password = "my_secret_password"
     client_id = "Alice"
     server_id = "Bob"
     session_id = "session_123"
 
-    # Initialize socket and establish TCP connection to the remote host
+    # Connect to the remote server via TCP socket
     client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     client_socket.connect((host, port))
     print(f"[*] Connected to server at {host}:{port}")
@@ -28,11 +28,11 @@ def run_client():
         # Step 3: Generate the client's ephemeral public key (Y_a)
         client_public_bytes = engine.generate_ephemeral_keypair()
 
-        # Step 4: Send the client's raw public key across the socket wire
+        # Step 4: Send the client's public key immediately to unblock the server
         client_socket.sendall(client_public_bytes)
 
-        # Step 5: Read the server's responding 32-byte raw public key from the wire
-        server_public_bytes = client_socket.recv(32)
+        # Step 5: Read the server's responding public key (65 bytes)
+        server_public_bytes = client_socket.recv(65)
         if not server_public_bytes:
             raise ConnectionError("Failed to receive server public key.")
         print("[*] Exchanged public keys successfully.")
@@ -41,13 +41,14 @@ def run_client():
         client_isk = engine.compute_session_key(server_public_bytes)
         print(f"[+] Client Derived Session Key (ISK): {client_isk}")
 
+        # Print client metrics
+        print(f"[Metrics] KeyDerivation: {engine.metrics['compute_key_time_ms']:.2f}ms")
+
     except Exception as e:
         print(f"[-] An error occurred during handshake: {e}")
     finally:
-        # Close the network connection gracefully
         client_socket.close()
-        print("[*] Connection closed.")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     run_client()

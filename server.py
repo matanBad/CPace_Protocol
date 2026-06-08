@@ -3,23 +3,22 @@ from cpace_crypto import CPaceEngine
 
 
 def run_server():
-    # Define network parameters for local testing
+    # Network configurations for local testing
     host = '127.0.0.1'
     port = 8080
 
-    # EXACT MATCH REQUIRED: These 4 parameters must be identical to the client
+    # Verification parameters (must match the client exactly)
     password = "my_secret_password"
     client_id = "Alice"
     server_id = "Bob"
     session_id = "session_123"
 
-    # Initialize the TCP network socket
+    # Set up TCP server socket
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_socket.bind((host, port))
     server_socket.listen(1)
     print(f"[*] Server is listening on {host}:{port}...")
 
-    # Accept incoming network connection from the client
     conn, addr = server_socket.accept()
     print(f"[*] Connection established with {addr}")
 
@@ -33,12 +32,12 @@ def run_server():
         # Step 3: Generate the server's ephemeral public key (Y_b)
         server_public_bytes = engine.generate_ephemeral_keypair()
 
-        # Step 4: Receive the client's 32-byte raw public key from the network
-        client_public_bytes = conn.recv(32)
+        # Step 4: Receive the client's public key FIRST (65 bytes)
+        client_public_bytes = conn.recv(65)
         if not client_public_bytes:
             raise ConnectionError("Failed to receive client public key.")
 
-        # Step 5: Send the server's raw public key back to the client
+        # Step 5: Send the server's public key back AFTER receiving
         conn.sendall(server_public_bytes)
         print("[*] Exchanged public keys successfully.")
 
@@ -46,14 +45,17 @@ def run_server():
         server_isk = engine.compute_session_key(client_public_bytes)
         print(f"[+] Server Derived Session Key (ISK): {server_isk}")
 
+        # Print performance metrics
+        print(f"[Metrics] MapToGroup: {engine.metrics['map_to_group_time_ms']:.2f}ms, "
+              f"KeyGen: {engine.metrics['keygen_time_ms']:.2f}ms, "
+              f"Key Size: {engine.metrics['public_key_size_bytes']} bytes")
+
     except Exception as e:
         print(f"[-] An error occurred during handshake: {e}")
     finally:
-        # Clean up and close network connections safely
         conn.close()
         server_socket.close()
-        print("[*] Connection closed.")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     run_server()
